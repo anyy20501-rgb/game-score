@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>萌萌競賽大師 - 旗艦強化版</title>
+    <script src="https://cdn.jsdelivr.net/npm/vue@3.2.47/dist/vue.global.prod.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css"/>
+    <style>
+        :root { --bg: #f0f4f8; --primary: #ff85a2; --secondary: #72a1ed; --gold: #ffd700; --card: #ffffff; }
+        body { font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif; background-color: var(--bg); margin: 0; padding: 20px; color: #444; }
+        #app { max-width: 900px; margin: 0 auto; position: relative; }
+        
+        /* 1. 卡片與容器 */
+        .card { background: var(--card); border-radius: 30px; padding: 40px; box-shadow: 0 15px 35px rgba(0,0,0,0.1); margin-bottom: 20px; position: relative; height: 750px; display: flex; flex-direction: column; border: 5px solid #fff; box-sizing: border-box; }
+        .scroll-content { flex-grow: 1; overflow-y: auto; padding-right: 15px; margin-bottom: 15px; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; }
+        
+        /* 2. 控制按鈕 */
+        .top-controls { position: absolute; top: -10px; right: 0; display: flex; gap: 15px; z-index: 100; }
+        .circle-btn { background: white; border: 2px solid #eee; border-radius: 50%; width: 55px; height: 55px; cursor: pointer; font-size: 24px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(0,0,0,0.1); transition: 0.2s; }
+        
+        /* 3. 輸入框放大 (玩家、點數、規則) */
+        .big-input { width: 100%; padding: 20px; border: 3px solid #eee; border-radius: 20px; font-size: 1.4em; text-align: center; box-sizing: border-box; }
+        .big-input:focus { border-color: var(--primary); outline: none; }
+        textarea.big-input { text-align: left; height: 100px; font-size: 1.1em; }
+        
+        /* 4. 排行榜與分數列 */
+        .score-row { display: flex; justify-content: space-between; align-items: center; padding: 20px 30px; background: #f9f9f9; border-radius: 25px; margin-bottom: 15px; border: 2px solid transparent; }
+        .score-row strong { font-size: 1.3em; }
+        
+        /* 5. 計分控制項 */
+        .score-control { display: flex; align-items: center; gap: 15px; background: #eee; padding: 8px; border-radius: 25px; }
+        .step-btn { width: 60px; height: 60px; border-radius: 18px; border: none; font-size: 2em; font-weight: bold; cursor: pointer; color: white; }
+        .btn-minus { background: #ff7675; }
+        .btn-plus { background: #74b9ff; }
+        .big-score-field { width: 90px; padding: 12px; font-size: 1.8em; font-weight: bold; text-align: center; border: none; border-radius: 12px; background: white; }
+
+        /* 6. 頒獎台 */
+        .podium-box { display: flex; justify-content: center; align-items: flex-end; height: 180px; margin-bottom: 30px; gap: 20px; }
+        .podium-column { display: flex; flex-direction: column; align-items: center; width: 30%; }
+        .bar { width: 100%; border-radius: 20px 20px 0 0; display: flex; align-items: center; justify-content: center; color: white; font-size: 2.5em; font-weight: bold; }
+        .bar.p1 { height: 120px; background: var(--gold); order: 2; box-shadow: 0 -5px 15px rgba(241, 196, 15, 0.4); }
+        .bar.p2 { height: 85px; background: #c0c0c0; order: 1; }
+        .bar.p3 { height: 55px; background: #cd7f32; order: 3; }
+
+        .btn-group { display: flex; gap: 20px; margin-top: auto; }
+        .btn { flex: 1; padding: 22px; border-radius: 25px; border: none; cursor: pointer; font-weight: bold; font-size: 1.3em; transition: 0.3s; box-shadow: 0 6px 0 rgba(0,0,0,0.1); }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-back { background: #e0e0e0; color: #666; }
+/* 手機版專屬微調：當螢幕寬度小於 600px 時啟動 */
+@media (max-width: 600px) {
+    body { padding: 10px; }
+    #app { max-width: 100%; }
+    
+    .card { 
+        height: auto;      /* 取消固定高度，改為自動延伸 */
+        min-height: 90vh;  /* 至少佔據 90% 的手機畫面高度 */
+        padding: 20px; 
+    }
+    
+    .grid-2 { 
+        grid-template-columns: 1fr; /* 強制變回單一欄位，不再並排 */
+        gap: 15px;
+    }
+    
+    .score-row {
+        padding: 15px;
+        flex-direction: column; /* 成員名字與計分按鈕上下排列，空間更大 */
+        gap: 10px;
+    }
+
+    .top-controls {
+        top: 5px;
+        right: 5px;
+    }
+
+    .circle-btn {
+        width: 45px;
+        height: 45px;
+        font-size: 18px;
+    }
+    
+    h2 { font-size: 1.8em; }
+    .big-input { font-size: 1.1em; }
+}
+
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <div class="top-controls">
+        <button class="circle-btn" @click="toggleMusic">{{ musicEmoji }}</button>
+        <button v-if="step > 1" class="circle-btn" @click="goToHome">🏠</button>
+    </div>
+
+    <audio id="bgm-happy" loop src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3"></audio>
+    <audio id="bgm-intense" loop src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-8.mp3"></audio>
+
+    <div v-if="step === 1" class="card animate__animated animate__fadeIn">
+        <h2 style="font-size: 2.5em; text-align: center; color: var(--primary);">🎮 遊戲命名</h2>
+        <div style="margin: auto 0;">
+            <input class="big-input" v-model="gameData.title" @input="saveData" placeholder="請輸入精彩的比賽名稱">
+        </div>
+        <div class="btn-group">
+            <button class="btn btn-primary" @click="step = 2" :disabled="!gameData.title">下一步：玩家設定</button>
+        </div>
+    </div>
+
+    <div v-if="step === 2" class="card animate__animated animate__fadeIn">
+        <h2>👥 玩家名單 ({{gameData.players.length}})</h2>
+        <div class="scroll-content">
+            <div class="grid-2">
+                <div v-for="(p, i) in gameData.players" :key="p.id" class="score-row">
+                    <span style="font-size: 2.5em;">{{ p.emoji }}</span>
+                    <input v-model="p.name" @input="saveData" class="big-input" style="border:none; background:transparent; text-align:left; width: 60%; font-weight:bold; font-size: 1.5em;">
+                    <button @click="removePlayer(i)" style="border:none; color:#ff7675; background:none; font-size: 2em; cursor:pointer;">✕</button>
+                </div>
+                <button v-if="gameData.players.length < 10" @click="addPlayer" class="btn" style="background:#eee; border: 3px dashed #bbb; color:#888;">+ 新增成員</button>
+            </div>
+        </div>
+        <div class="btn-group">
+            <button class="btn btn-back" @click="step = 1">上一步</button>
+            <button class="btn btn-primary" @click="step = 3">下一步：獎勵點數</button>
+        </div>
+    </div>
+
+    <div v-if="step === 3" class="card animate__animated animate__fadeIn">
+        <h2>🏆 獎勵點數設定</h2>
+        <div class="scroll-content">
+            <div class="grid-2">
+                <div v-for="i in gameData.players.length" :key="i" class="score-row">
+                    <strong style="font-size: 1.5em;">第 {{i}} 名</strong>
+                    <input type="number" class="big-input" style="width:150px; font-size: 1.8em;" v-model.number="rewardPoints[i-1]" @input="saveData">
+                </div>
+            </div>
+        </div>
+        <div class="btn-group">
+            <button class="btn btn-back" @click="step = 2">上一步</button>
+            <button class="btn btn-primary" @click="step = 4">下一步：關卡規則</button>
+        </div>
+    </div>
+
+    <div v-if="step === 4" class="card animate__animated animate__fadeIn">
+        <h2>⏳ 關卡規則設定</h2>
+        <div class="scroll-content">
+            <div class="grid-2">
+                <div v-for="(r, i) in gameData.rounds" :key="i" style="background:#fffcf0; padding:25px; border-radius:30px; border:2px solid #ffeaa7; position: relative;">
+                    <button @click="removeRound(i)" style="position:absolute; top:15px; right:15px; border:none; color:#ff7675; background:none; cursor:pointer; font-weight:bold;">✕ 刪除</button>
+                    <input class="big-input" v-model="r.name" @input="saveData" :placeholder="'第 ' + (i+1) + ' 關名稱'" style="margin-bottom:15px;">
+                    <textarea class="big-input" v-model="r.rule" @input="saveData" placeholder="本關規則玩法說明..."></textarea>
+                    <div style="display:flex; gap:15px; margin-top:15px;">
+                        <button class="btn" :class="r.type==='score'?'btn-primary':'btn-back'" @click="r.type='score'; saveData()">📈 計分</button>
+                        <button class="btn" :class="r.type==='time'?'btn-primary':'btn-back'" @click="r.type='time'; saveData()">⏱️ 計時</button>
+                    </div>
+                </div>
+                <button @click="addRound" class="btn" style="background:#eee; border: 3px dashed #bbb;">+ 增加新關卡</button>
+            </div>
+        </div>
+        <div class="btn-group">
+            <button class="btn btn-back" @click="step = 3">上一步</button>
+            <button class="btn btn-primary" @click="startGame">開始遊戲計分</button>
+        </div>
+    </div>
+
+    <div v-if="step === 5" class="card animate__animated animate__fadeIn">
+        <h2 style="margin-bottom: 5px;">{{ gameData.rounds[currentRoundIdx].name }}</h2>
+        <p style="text-align:center; font-size:1.1em; color:#666; margin-bottom:20px;">📢 規則：{{ gameData.rounds[currentRoundIdx].rule }}</p>
+        <div class="scroll-content">
+            <div class="grid-2">
+                <div v-for="p in gameData.players" :key="p.id" class="score-row">
+                    <strong>{{ p.emoji }} {{ p.name }}</strong>
+                    <div v-if="gameData.rounds[currentRoundIdx].type === 'score'" class="score-control">
+                        <button class="step-btn btn-minus" @click="p.tempScore--">-</button>
+                        <input type="number" class="big-score-field" v-model.number="p.tempScore">
+                        <button class="step-btn btn-plus" @click="p.tempScore++">+</button>
+                    </div>
+                    <div v-else class="score-control" style="background:transparent;">
+                        <input type="number" class="big-score-field" v-model.number="p.tempMin" style="width:75px; background:#fff; border:2px solid #ddd;"> <span style="font-size:1.5em">分</span>
+                        <input type="number" class="big-score-field" v-model.number="p.tempSec" style="width:75px; background:#fff; border:2px solid #ddd;"> <span style="font-size:1.5em">秒</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <button class="btn btn-primary" @click="calculateRound">⚖️ 結算本關成績</button>
+    </div>
+
+    <div v-if="step === 6" class="card animate__animated animate__zoomIn">
+        <h2>🎉 {{ gameData.rounds[currentRoundIdx].name }} 排行</h2>
+        <div class="podium-box">
+            <div class="podium-column" style="order:1"><div>{{ roundResult[1]?.name || '-' }}</div><div class="bar p2">2</div></div>
+            <div class="podium-column" style="order:2"><div style="font-weight:bold; color:var(--primary);">{{ roundResult[0]?.name || '-' }}</div><div class="bar p1">1</div></div>
+            <div class="podium-column" style="order:3"><div>{{ roundResult[2]?.name || '-' }}</div><div class="bar p3">3</div></div>
+        </div>
+        <div class="scroll-content">
+            <div v-for="res in roundResult" :key="res.id" class="score-row">
+                <strong>{{ res.rank }}. {{ res.name }}</strong>
+                <span>成績：{{ res.displayScore }} <b style="color:var(--primary); margin-left:15px;">+{{ res.gainedPoints }} pt</b></span>
+            </div>
+        </div>
+        <button v-if="currentRoundIdx < gameData.rounds.length - 1" class="btn btn-primary" @click="nextRound">前進下一關 ➡️</button>
+        <button v-else class="btn btn-primary" @click="showFinalRanking">🏁 查看總結算</button>
+    </div>
+
+    <div v-if="step === 7" class="card animate__animated animate__tada">
+        <h2>👑 最終總冠軍排行榜 👑</h2>
+        <div class="scroll-content">
+            <div class="grid-2">
+                <div v-for="(p, i) in finalRanking" :key="p.id" class="score-row" :style="i===0?{background:'#fff9e6', border:'2px solid gold'}:{}">
+                    <strong>{{ p.rank }}. {{ p.emoji }} {{ p.name }}</strong>
+                    <span style="color:var(--primary); font-weight:bold; font-size:1.5em;">{{ p.totalPoints }} pt</span>
+                </div>
+            </div>
+        </div>
+        <button class="btn btn-primary" @click="step = 1">重新開始新遊戲</button>
+    </div>
+</div>
+
+<script>
+    const { createApp } = Vue;
+    const emojis = ['🐰', '🦊', '🐱', '🐶', '🐼', '🐨', '🦁', '🐯', '🐸', '🐵'];
+    
+    createApp({
+        data() {
+            return {
+                step: 1, currentRoundIdx: 0, rewardPoints: [10, 8, 6, 5, 4, 3, 2, 1, 0, 0], roundResult: [], musicMode: 'off',
+                gameData: { title: '', players: [{ id: 1, name: '玩家 1', emoji: '🐰', totalPoints: 0, tempScore: 0, tempMin: 0, tempSec: 0 }], rounds: [{ name: '第一關', rule: '', type: 'score' }] }
+            }
+        },
+        mounted() {
+            // 讀取記憶
+            const saved = localStorage.getItem('gameDataMaster_v3');
+            if (saved) {
+                const p = JSON.parse(saved);
+                this.gameData = p.gameData;
+                this.rewardPoints = p.rewardPoints;
+            }
+        },
+        computed: {
+            musicEmoji() { return this.musicMode === 'off' ? '🔇' : (this.musicMode === 'happy' ? '🎵' : '🔥'); },
+            finalRanking() {
+                let sorted = [...this.gameData.players].sort((a, b) => b.totalPoints - a.totalPoints);
+                return this.applyRankLogic(sorted, 'totalPoints');
+            }
+        },
+        methods: {
+            saveData() { localStorage.setItem('gameDataMaster_v3', JSON.stringify({ gameData: this.gameData, rewardPoints: this.rewardPoints })); },
+            toggleMusic() {
+                const h = document.getElementById('bgm-happy'), i = document.getElementById('bgm-intense');
+                if (this.musicMode === 'off') { this.musicMode = 'happy'; h.play(); }
+                else if (this.musicMode === 'happy') { h.pause(); this.musicMode = 'intense'; i.play(); }
+                else { i.pause(); this.musicMode = 'off'; }
+            },
+            addPlayer() {
+                this.gameData.players.push({ id: Date.now(), name: '新玩家', emoji: emojis[this.gameData.players.length % 10], totalPoints: 0, tempScore: 0, tempMin: 0, tempSec: 0 });
+                this.saveData();
+            },
+            removePlayer(i) { this.gameData.players.splice(i, 1); this.saveData(); },
+            addRound() { this.gameData.rounds.push({ name: '', rule: '', type: 'score' }); this.saveData(); },
+            removeRound(i) { this.gameData.rounds.splice(i, 1); this.saveData(); },
+            startGame() { this.currentRoundIdx = 0; this.gameData.players.forEach(p => p.totalPoints = 0); this.step = 5; },
+            calculateRound() {
+                const round = this.gameData.rounds[this.currentRoundIdx];
+                let list = this.gameData.players.map(p => {
+                    let val = round.type === 'score' ? p.tempScore : (p.tempMin * 60 + p.tempSec);
+                    let display = round.type === 'score' ? val + ' 分' : p.tempMin + ':' + String(p.tempSec).padStart(2,'0');
+                    return { ...p, sortVal: val, displayScore: display };
+                });
+                list.sort((a, b) => round.type === 'score' ? b.sortVal - a.sortVal : a.sortVal - b.sortVal);
+                this.roundResult = this.applyRankLogic(list, 'sortVal');
+                this.roundResult.forEach(res => {
+                    const pObj = this.gameData.players.find(p => p.id === res.id);
+                    const pts = this.rewardPoints[res.rank - 1] || 0;
+                    res.gainedPoints = pts;
+                    pObj.totalPoints += pts;
+                });
+                this.step = 6;
+                confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+            },
+            showFinalRanking() {
+                this.step = 7;
+                const h = document.getElementById('bgm-happy'), i = document.getElementById('bgm-intense');
+                h.pause(); i.play(); this.musicMode = 'intense';
+                confetti({ particleCount: 300, spread: 100, origin: { y: 0.5 } });
+            },
+            applyRankLogic(arr, key) {
+                let r = 1;
+                return arr.map((item, i) => { if (i > 0 && item[key] !== arr[i-1][key]) r = i + 1; return { ...item, rank: r }; });
+            },
+            nextRound() { this.currentRoundIdx++; this.gameData.players.forEach(p => { p.tempScore=0; p.tempMin=0; p.tempSec=0; }); this.step = 5; },
+            goToHome() { if(confirm('要回到命名頁嗎？目前的進度會重置喔。')) { this.step = 1; this.currentRoundIdx = 0; } }
+        }
+    }).mount('#app');
+</script>
+</body>
+</html>
